@@ -55,7 +55,7 @@ export function composeInternationalPhone(
   nationalNumber: string
 ): string | null {
   const cc = countryCode.replace(/\D/g, "");
-  let national = nationalNumber.trim();
+  const national = nationalNumber.trim();
   if (!cc || !national) return null;
 
   // Full international pasted into the number field
