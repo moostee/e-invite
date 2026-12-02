@@ -1,26 +1,19 @@
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { createDoorCode, createInviteToken } from "@/lib/tokens";
-
-async function requireAdmin() {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  return user;
-}
 
 type Ctx = { params: { id: string } };
 
 export async function PATCH(request: Request, { params }: Ctx) {
-  const user = await requireAdmin();
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const body = await request.json();
-  const admin = createAdminClient();
   const updates: Record<string, unknown> = {};
 
   if (body.full_name !== undefined) {
@@ -58,7 +51,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
     updates.checked_in_at = null;
   }
 
-  const { data: guest, error } = await admin
+  const { data: guest, error } = await supabase
     .from("guests")
     .update(updates)
     .eq("id", params.id)
@@ -73,13 +66,15 @@ export async function PATCH(request: Request, { params }: Ctx) {
 }
 
 export async function DELETE(_request: Request, { params }: Ctx) {
-  const user = await requireAdmin();
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const admin = createAdminClient();
-  const { error } = await admin.from("guests").delete().eq("id", params.id);
+  const { error } = await supabase.from("guests").delete().eq("id", params.id);
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });

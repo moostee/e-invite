@@ -16,11 +16,12 @@ Cost target: **$0** on Vercel Hobby + Supabase Free for ~150 guests.
 
 1. Go to [https://supabase.com](https://supabase.com) → New project.
 2. Open **SQL Editor** → paste and run [`supabase/migrations/001_init.sql`](supabase/migrations/001_init.sql).
-3. **Authentication → Users** → Add user (email + password) for the couple admin.
-4. **Authentication → URL configuration**
+3. Also run [`supabase/migrations/002_fix_permissions.sql`](supabase/migrations/002_fix_permissions.sql) (fixes `permission denied for table events` when adding guests).
+4. **Authentication → Users** → Add user (email + password) for the couple admin.
+5. **Authentication → URL configuration**
    - Site URL: your Vercel URL (after first deploy) or `http://localhost:3000`
    - Redirect URLs: include `http://localhost:3000/**` and `https://YOUR_PROJECT.vercel.app/**`
-5. **Project Settings → API** — copy:
+6. **Project Settings → API** — copy:
    - Project URL
    - `anon` `public` key
    - `service_role` key (server only — never expose in client code)

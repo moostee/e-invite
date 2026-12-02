@@ -1,5 +1,4 @@
 import { AdminDashboard } from "@/components/AdminDashboard";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { GuestRow } from "@/lib/types";
 import { redirect } from "next/navigation";
@@ -13,13 +12,12 @@ export default async function AdminPage() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/admin/login");
 
-  const admin = createAdminClient();
-  const { data: guests } = await admin
+  const { data: guests } = await supabase
     .from("guests")
     .select("*")
     .order("created_at", { ascending: false });
 
-  const { data: event } = await admin
+  const { data: event } = await supabase
     .from("events")
     .select("couple_names")
     .order("created_at", { ascending: true })

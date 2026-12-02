@@ -1,25 +1,17 @@
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { createDoorCode, createInviteToken } from "@/lib/tokens";
 
-async function requireAdmin() {
+export async function GET() {
   const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return null;
-  return user;
-}
-
-export async function GET() {
-  const user = await requireAdmin();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const admin = createAdminClient();
-  const { data: guests, error } = await admin
+  const { data: guests, error } = await supabase
     .from("guests")
     .select("*")
     .order("created_at", { ascending: false });
@@ -32,7 +24,10 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const user = await requireAdmin();
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -43,8 +38,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Name is required" }, { status: 400 });
   }
 
-  const admin = createAdminClient();
-  const { data: event, error: eventError } = await admin
+  const { data: event, error: eventError } = await supabase
     .from("events")
     .select("id")
     .order("created_at", { ascending: true })
@@ -56,7 +50,7 @@ export async function POST(request: Request) {
       {
         error:
           eventError?.message ||
-          "No event found. Run the SQL migration first.",
+          "No event found. Run supabase/migrations/001_init.sql then 002_fix_permissions.sql.",
       },
       { status: 500 }
     );
@@ -64,7 +58,7 @@ export async function POST(request: Request) {
 
   const party_size = Math.min(Math.max(Number(body.party_size) || 1, 1), 10);
 
-  const { data: guest, error } = await admin
+  const { data: guest, error } = await supabase
     .from("guests")
     .insert({
       event_id: event.id,
