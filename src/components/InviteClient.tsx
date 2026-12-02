@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { openWhatsAppInvite } from "@/lib/whatsapp";
 import type { EventRow, GuestRow, RsvpStatus } from "@/lib/types";
 
 type Props = {
@@ -14,6 +15,7 @@ export function InviteClient({ token, initialGuest, event }: Props) {
   const [partySize, setPartySize] = useState(initialGuest.party_size || 1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [whatsAppHint, setWhatsAppHint] = useState<string | null>(null);
 
   const couple = event?.couple_names || "Omotola & Akinsola";
   const dateLabel = useMemo(() => {
@@ -28,9 +30,26 @@ export function InviteClient({ token, initialGuest, event }: Props) {
     }
   }, [event?.event_date]);
 
+  function sendQrToWhatsApp(nextGuest: GuestRow = guest) {
+    const share = openWhatsAppInvite({
+      guestName: nextGuest.full_name,
+      coupleNames: couple,
+      phone: nextGuest.phone,
+      token,
+      doorCode: nextGuest.door_code,
+      kind: "accepted_qr",
+    });
+    setWhatsAppHint(
+      share.hasPhone
+        ? `WhatsApp opened for ${share.phoneDisplay}. Tap Send to keep your QR + door code in that chat.`
+        : "WhatsApp opened with your QR links. Choose your chat (or Message yourself) and tap Send."
+    );
+  }
+
   async function submitRsvp(status: RsvpStatus) {
     setLoading(true);
     setError(null);
+    setWhatsAppHint(null);
     try {
       const res = await fetch("/api/rsvp", {
         method: "POST",
@@ -43,7 +62,14 @@ export function InviteClient({ token, initialGuest, event }: Props) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "RSVP failed");
-      setGuest(data.guest);
+      const nextGuest = data.guest as GuestRow;
+      setGuest(nextGuest);
+
+      // After accept, open WhatsApp with QR page + QR image links
+      if (status === "accepted") {
+        // Small delay so the UI can paint the QR first
+        setTimeout(() => sendQrToWhatsApp(nextGuest), 400);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "RSVP failed");
     } finally {
@@ -99,7 +125,8 @@ export function InviteClient({ token, initialGuest, event }: Props) {
         <section className="no-print mt-8">
           <h2 className="font-display text-center text-2xl text-ink">RSVP</h2>
           <p className="mt-2 text-center text-sm text-ink-soft">
-            Kindly let us know if you will join us.
+            Kindly let us know if you will join us. After you Accept, your
+            entrance QR can be sent to WhatsApp.
           </p>
 
           {guest.rsvp_status === "pending" && (
@@ -156,7 +183,11 @@ export function InviteClient({ token, initialGuest, event }: Props) {
               type="button"
               disabled={loading}
               className="mt-4 w-full text-xs text-ink-soft underline"
-              onClick={() => submitRsvp(guest.rsvp_status === "accepted" ? "declined" : "accepted")}
+              onClick={() =>
+                submitRsvp(
+                  guest.rsvp_status === "accepted" ? "declined" : "accepted"
+                )
+              }
             >
               Change RSVP
             </button>
@@ -165,14 +196,17 @@ export function InviteClient({ token, initialGuest, event }: Props) {
           {error && (
             <p className="mt-3 text-center text-sm text-deny">{error}</p>
           )}
+          {whatsAppHint && (
+            <p className="mt-3 text-center text-sm text-allow">{whatsAppHint}</p>
+          )}
         </section>
 
         {showQr && (
           <section className="animate-soft-reveal mt-10 text-center">
             <h2 className="font-display text-2xl text-ink">Your entrance QR</h2>
             <p className="mt-2 text-sm text-ink-soft">
-              Show this at the door — or print / download for guests without a
-              phone.
+              Show this at the door — or send it to WhatsApp / print for guests
+              without a smartphone.
             </p>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -184,6 +218,13 @@ export function InviteClient({ token, initialGuest, event }: Props) {
               Door code: {guest.door_code}
             </p>
             <div className="no-print mt-5 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => sendQrToWhatsApp()}
+                className="bg-allow px-4 py-2 text-sm text-paper"
+              >
+                Send QR to WhatsApp
+              </button>
               <a
                 href={qrSrc}
                 download
@@ -194,7 +235,7 @@ export function InviteClient({ token, initialGuest, event }: Props) {
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="bg-ink px-4 py-2 text-sm text-paper"
+                className="border border-ink/20 bg-paper px-4 py-2 text-sm text-ink"
               >
                 Print card
               </button>

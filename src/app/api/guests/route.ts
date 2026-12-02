@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { composeInternationalPhone, toWhatsAppDigits } from "@/lib/phone";
 import { createClient } from "@/lib/supabase/server";
 import { createDoorCode, createInviteToken } from "@/lib/tokens";
 
@@ -38,6 +39,31 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Name is required" }, { status: 400 });
   }
 
+  const countryCode = String(body.country_code || "234").replace(/\D/g, "");
+  const nationalPhone = body.phone ? String(body.phone).trim() : "";
+  const sendWhatsApp = Boolean(body.send_whatsapp);
+
+  let phoneE164: string | null = null;
+  if (nationalPhone) {
+    phoneE164 =
+      composeInternationalPhone(countryCode, nationalPhone) ||
+      toWhatsAppDigits(nationalPhone, countryCode);
+    if (!phoneE164) {
+      return NextResponse.json(
+        {
+          error:
+            "Invalid phone. Use country code + number (e.g. Nigeria +234 and 803…).",
+        },
+        { status: 400 }
+      );
+    }
+  } else if (sendWhatsApp) {
+    return NextResponse.json(
+      { error: "Phone with country code is required to send WhatsApp invite." },
+      { status: 400 }
+    );
+  }
+
   const { data: event, error: eventError } = await supabase
     .from("events")
     .select("id")
@@ -57,6 +83,7 @@ export async function POST(request: Request) {
   }
 
   const party_size = Math.min(Math.max(Number(body.party_size) || 1, 1), 10);
+  const storedPhone = phoneE164 ? `+${phoneE164}` : null;
 
   const { data: guest, error } = await supabase
     .from("guests")
@@ -64,7 +91,7 @@ export async function POST(request: Request) {
       event_id: event.id,
       full_name,
       email: body.email ? String(body.email).trim() : null,
-      phone: body.phone ? String(body.phone).trim() : null,
+      phone: storedPhone,
       party_size,
       invite_token: createInviteToken(),
       door_code: createDoorCode(),
@@ -77,5 +104,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ guest }, { status: 201 });
+  return NextResponse.json(
+    { guest, whatsapp_digits: phoneE164 },
+    { status: 201 }
+  );
 }

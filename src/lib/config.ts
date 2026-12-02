@@ -13,6 +13,10 @@ export function inviteUrl(token: string) {
   return `${getAppUrl()}/i/${token}`;
 }
 
+export function qrImageUrl(token: string) {
+  return `${getAppUrl()}/api/qr/${token}`;
+}
+
 export function hasSupabaseEnv() {
   return Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
