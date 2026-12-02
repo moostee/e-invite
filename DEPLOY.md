@@ -73,10 +73,24 @@ git push -u origin main
 | `NEXT_PUBLIC_APP_URL` | leave blank for first deploy, then set |
 | `SCANNER_PIN` | e.g. `2468` |
 
-4. Deploy.
-5. Copy the production URL (`https://….vercel.app`).
-6. Set `NEXT_PUBLIC_APP_URL` to that URL → **Redeploy** (so QR payloads use the final domain).
-7. Update Supabase Auth Site URL + redirect URLs to the Vercel domain.
+4. **Framework Preset must be Next.js** (not Other / Vite / static).
+   - Build Command: `npm run build`
+   - Output Directory: **leave empty** (do not set `public` — that causes `STATIC_BUILD_NO_OUT_DIR`)
+   - Install Command: `npm install`
+5. Deploy.
+6. Copy the production URL (`https://….vercel.app`).
+7. Set `NEXT_PUBLIC_APP_URL` to that URL → **Redeploy** (so QR payloads use the final domain).
+8. Update Supabase Auth Site URL + redirect URLs to the Vercel domain.
+
+### Fix: `STATIC_BUILD_NO_OUT_DIR` / missing `public`
+
+Vercel was set to a static output dir. In the project → **Settings → General / Build & Development**:
+
+1. Framework Preset → **Next.js**
+2. Clear **Output Directory** (blank)
+3. Redeploy
+
+Repo includes `vercel.json` with `"framework": "nextjs"` so new imports pick this up after you push.
 
 ## 5. Go-live checks
 
